@@ -83,7 +83,7 @@ aipea-platform-frontend/
     │   ├── certification/
     │   │   ├── page.tsx         # Credential, 3 strands × 2 tracks (#strands), assessment stage flow
     │   │   └── track-finder/
-    │   │       └── page.tsx     # Pathfinder Audit: bio → organisation → 5 scored questions → result + save
+    │   │       └── page.tsx     # Pathfinder Audit: 5 scored questions → teaser → sign in, or bio → organisation (creates account) → result + save
     │   ├── events/page.tsx      # AIPEA Conference 2027, past PA Conferences (2019–2026), meetups/webinars "coming soon"
     │   ├── resources/page.tsx   # Templates/tools "coming soon"
     │   ├── sign-in/page.tsx     # Email/password sign-in (?next= aware), Google button (always unavailable)
@@ -247,7 +247,7 @@ Errors are thrown as objects with a Firebase-style `code` so `getAuthErrorMessag
 | `aipea_local_profiles` | localStorage | `createAccount`, `updateProfileFields` | `Record<uid, StoredProfile>` |
 | `aipea_local_session` | localStorage | `createAccount`, `signIn`; removed by `signOutLocal` | `{ uid, email, displayName }` |
 | `aipea_local_audits` | localStorage | `addScopeAudit` | `Record<uid, Record<auditId, ScopeAuditRecord>>` |
-| `aipea_pending_scope_audit` | sessionStorage | Track Finder (signed-out save) | `{ horizon, scope, profile? }` — resumed after sign-in |
+| `aipea_pending_scope_audit` | sessionStorage | Track Finder (teaser "Sign in", or "Sign in instead" on step 2) | `{ horizon, scope, scores?, profile? }` — resumed after sign-in |
 | `aipea_pending` | localStorage | `savePendingSignup` (never called) | Dormant checkout input |
 | `aipea_fake_paid_user` | localStorage | `saveFakePaidUser` (checkout only) | Dormant; nothing reads it |
 
@@ -414,16 +414,20 @@ d. Pathfinder Audit (Track Finder) Flow
 
 ```mermaid
 graph TD
-    S1[Step 1: Bio & contact] --> S2[Step 2: Organisational context]
-    S2 --> Q[5 scored questions]
-    Q --> T[tallyScores → pa, ea, cos, base, senior]
+    Q[5 scored questions] --> T[tallyScores → pa, ea, cos, base, senior]
     T --> R[routeDesignation: strand = max of PA/EA/CoS, ties PA→EA→CoS; level = Senior only if senior > base]
     R --> RT[resolveTrack → STRANDS index horizon-1, track A or B + RESULT_COPY]
-    RT --> P[buildPathfinderPayload → result card]
-    P --> SV{Save my results}
-    SV -- signed in --> SA[saveScopeAudit → addScopeAudit + recommendedTrack/country/organisation on profile]
-    SV -- signed out --> PE[sessionStorage pending audit → /sign-in?next=/certification/track-finder]
-    PE --> RS[Back on Track Finder: effect resumes and saves once]
+    RT --> U{Signed in?}
+    U -- yes --> P[buildPathfinderPayload → full result card]
+    U -- no --> TZ[Teaser: confetti, designation, why this fits you; focus + capstone locked]
+    TZ -- Sign in --> PE[sessionStorage pending audit incl. scores → /sign-in?next=/certification/track-finder]
+    PE --> RS[Back on Track Finder: effect resumes, shows result, saves once]
+    TZ -- Create a free account --> S1[Step 1: Bio & contact + password + newsletter consent]
+    S1 --> S2[Step 2: Organisational context]
+    S2 --> SU[signUpAssociate]
+    SU -- email already in use --> PE
+    SU -- ok --> P
+    P --> SA[saveScopeAudit → addScopeAudit + recommendedTrack/country/organisation on profile]
     RS --> SA
     SA --> D[Saved state → link to /dashboard]
     P -.->|sponsorship = Employer-funded| JP[Request justification pack mailto]
@@ -431,6 +435,7 @@ graph TD
     style R fill:#FCF3CF,stroke:#F1C40F
     style SA fill:#A9DFBF,stroke:#229954
     style PE fill:#E8DAEF,stroke:#8E44AD
+    style TZ fill:#FDEBD0,stroke:#E8501A
 ```
 
 e. Module dependency graph
@@ -532,7 +537,7 @@ npx tsc --noEmit   # typecheck (no npm script for it)
 - ✅ Reduced-motion-safe animation with deterministic SSR output
 - ✅ Free Associate sign-up and email/password sign-in with safe `?next=` redirects (browser-local only)
 - ✅ Member dashboard: greeting, credential card, member ID, join date, country, editable organisation, stats row, Track Finder prompt, status-tagged feature roadmap, sign-out
-- ✅ **Pathfinder Audit** (`/certification/track-finder`): two profile steps, five scored questions, spec decision tree, result card with designation, strand, duration, primary focus, fit bullets and capstone, prospectus download, employer-funded justification-pack request, save-to-profile with sign-in resume
+- ✅ **Pathfinder Audit** (`/certification/track-finder`): five scored questions first, spec decision tree, designation teaser with a sign-in / create-account gate, two profile steps that double as Associate sign-up, result card with designation, strand, duration, primary focus, fit bullets and capstone, prospectus download, employer-funded justification-pack request, automatic save-to-profile with sign-in resume
 - ✅ Events page with the 2027 conference, live countdown on the homepage, and a past-conferences list ready for per-year video links
 - ✅ Vercel deployment on push to `main`
 
@@ -548,7 +553,7 @@ npx tsc --noEmit   # typecheck (no npm script for it)
 - 🔲 Legal pages (privacy, terms, refund, cookies) — listed in `PENDING.legalPolicies`
 - 🔲 Tests, CI quality gate, analytics, error tracking, `robots`/`sitemap`, custom 404
 
-**Known issues:** the full list (48 open items with severity, location and source) is in **`setup/issues-log.md`**. The ones that matter most:
+**Known issues:** the full list (46 open items with severity, location and source) is in **`setup/issues-log.md`**. The ones that matter most:
 
 | ID | Issue |
 |---|---|
@@ -557,8 +562,6 @@ npx tsc --noEmit   # typecheck (no npm script for it)
 | ISS-003 / ISS-011 | Accounts are browser-local, with plaintext passwords in `localStorage` |
 | ISS-038 | CI deploys to production with no lint / typecheck / build gate |
 | ISS-019 | Lint fails with 3 `react-hooks/set-state-in-effect` errors |
-| ISS-005 | Dashboard copy still describes a two-question audit that emails results |
-| ISS-006 | Audits saved after the sign-in redirect lose their scores |
 | ISS-008 | Conference "Register interest" creates a membership account instead |
 | ISS-017 | Dormant checkout promises perks the client has withdrawn |
 | ISS-020 / ISS-021 / ISS-022 | Duplicated tokens, tier data and designation acronyms outside their single source |
@@ -628,13 +631,14 @@ Pages talk to `lib/auth.ts` (writes and helpers) and `hooks/useAuth.ts` (reads) 
 
 #### 12.3 Pathfinder Audit (`/certification/track-finder`)
 
-**Stages:** `bio` → `org` → `questions` → result.
+**Stages:** `questions` → (signed out) `teaser` → `bio` → `org` → `result`; (signed in) `questions` → `result`.
 
-1. **Bio & contact** (step 1 of 2): full name, email, optional phone/WhatsApp, country (select from `COUNTRIES`), city. Signed-in members get name, email and country prefilled from their profile.
-2. **Professional & organisational context** (step 2 of 2): job title, employer (prefilled from `organisation`), industry, reporting level, delivery format (in-person Accra or live online), sponsorship pathway.
-3. **Five questions** (`AUDIT_QUESTIONS`): primary horizon & focus, financial authority, governance & meetings, technology & automation, stakeholder leadership. Each option adds points to `pa` / `ea` / `cos` (axis 1, strand) and `base` / `senior` (axis 2, level). Back navigation is supported.
-4. **Routing** (`routeDesignation`): the strand with the highest score wins, ties resolving PA → EA → CoS; the senior track is chosen only when `senior > base`.
-5. **Designation matrix** (from `STRANDS` in `facts.ts`):
+1. **Five questions** (`AUDIT_QUESTIONS`): primary horizon & focus, financial authority, governance & meetings, technology & automation, stakeholder leadership. Each option adds points to `pa` / `ea` / `cos` (axis 1, strand) and `base` / `senior` (axis 2, level). Back navigation is supported from question 2 onwards. The page opens straight on question 1.
+2. **Teaser** (signed out only): confetti and a "Congratulations!" card with the designation, acronym, strand and duration, plus the three "why this fits you" bullets. The primary focus and capstone stay locked behind "Do you want to know more about the training focus and capstone you need to unlock your next level?" and two actions. **Sign in to unlock** stores the pending audit (horizon, scope, scores) and goes to `/sign-in?next=/certification/track-finder`. **New here? Create a free account** opens the profile steps. "Retake the audit" returns to question 1.
+3. **Bio & contact** (step 1 of 2, signed out only): full name, email, optional phone/WhatsApp, country (select from `COUNTRIES`), city, password (≥ 6 characters) and newsletter consent.
+4. **Professional & organisational context** (step 2 of 2): job title, employer, industry, reporting level, delivery format (in-person Accra or live online), sponsorship pathway. Submitting calls `signUpAssociate()` (name, email, country, employer as `organisation`, password, consent), then reveals the result and saves the audit. If the email is already registered, the error offers "Sign in instead", which stores the pending audit with the profile answers and follows the sign-in path. The standalone `/sign-up` page is unchanged and still serves visitors who don't come through the audit.
+5. **Routing** (`routeDesignation`): the strand with the highest score wins, ties resolving PA → EA → CoS; the senior track is chosen only when `senior > base`.
+6. **Designation matrix** (from `STRANDS` in `facts.ts`):
 
    | Horizon / strand | Scope A (base) | Scope B (senior) |
    |---|---|---|
@@ -642,12 +646,10 @@ Pages talk to `lib/auth.ts` (writes and helpers) and `hooks/useAuth.ts` (reads) 
    | 2 · Executive Assistant (9 months) | CEA | SCEA |
    | 3 · Chief of Staff (12 months) | CCoS | SCCoS |
 
-6. **Result card** (driven by `buildPathfinderPayload`): designation title and acronym, strand, duration, primary focus (SCEA has a spec-supplied override; others use the strand focus), three "why this fits you" bullets, and the capstone project.
-7. **Save**:
-   - Signed in: `saveScopeAudit(horizon, scope, profile, scores)` stores the audit record and updates `recommendedTrack`, plus `country` and `organisation` from the audit profile when present.
-   - Signed out: the pending audit (horizon, scope, profile) goes to `sessionStorage`, then the visitor is sent to `/sign-in?next=/certification/track-finder` (or `/sign-up?next=…` via the "Create a free Associate account" link). On return, a ref-guarded effect resolves the track, shows the result and saves it once.
-8. **Next steps**: "Download prospectus" (single PDF for all designations today); when the sponsorship answer is "Employer / Corporate-Funded" or after saving, a "Justify corporate funding" card links to a pre-filled `mailto:` request for the "Letter to Your Boss" pack.
-9. **Retake** clears answers and returns to the questions (profile answers are kept).
+7. **Result card** (driven by `buildPathfinderPayload`): designation title and acronym, strand, duration, primary focus (SCEA has a spec-supplied override; others use the strand focus), three "why this fits you" bullets, and the capstone project.
+8. **Save** happens automatically when the full result is revealed: `saveScopeAudit(horizon, scope, profile, scores)` stores the audit record and updates `recommendedTrack`, plus `country` and `organisation` from the audit profile when present. Signed-in members save with a profile built from their stored name, email, country and organisation. After the sign-in redirect, a ref-guarded effect reads the pending audit (including `scores`), shows the result and saves it once. If a save fails, the error and a "Save my results" retry button are shown.
+9. **Next steps**: "Download prospectus" (single PDF for all designations today); when the sponsorship answer is "Employer / Corporate-Funded" or after saving, a "Justify corporate funding" card links to a pre-filled `mailto:` request for the "Letter to Your Boss" pack.
+10. **Retake** clears answers and the result and returns to question 1 (profile answers are kept). A signed-in retake saves the new result automatically.
 
 #### 12.4 Membership tiers
 

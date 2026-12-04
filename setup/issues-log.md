@@ -18,8 +18,6 @@ Issues found while documenting the codebase (branch `develop` @ `27deb8e`, Dec 2
 | ISS-002 | High | **No password recovery.** "Forgot password?" is a plain `<span>` hint with no handler. | `src/app/sign-in/page.tsx:103` | A+S |
 | ISS-003 | High | **Accounts are browser-local only.** Accounts, session, profiles and audits live in `localStorage`; switching browser/device or clearing storage loses the account. No backend is connected. | `src/lib/localBackend.ts` | S |
 | ISS-004 | Medium | **Google sign-in button is shown but always fails** with "Google sign-in isn't available right now". | `src/lib/auth.ts` (`continueWithGoogle`), sign-in / sign-up pages | S |
-| ISS-005 | Medium | **Stale dashboard copy.** Track Finder prompt says "Two questions map…" and "Results save to your profile and email". The audit is now two profile steps + five questions, and no email is sent. | `src/app/dashboard/page.tsx:410` | S |
-| ISS-006 | Medium | **Resumed audits lose their scores.** After the sign-in redirect, the resume effect calls `saveScopeAudit(horizon, scope, profile)` without `scores`; the pending `sessionStorage` payload doesn't store them, so the record saves `scores: null`. | `src/app/certification/track-finder/page.tsx:74`, `src/lib/trackFinder.ts` (`PendingScopeAudit`) | S |
 | ISS-007 | Medium | **"Active Member" badge for every profile**, regardless of `status`. | `src/app/dashboard/page.tsx:338` | A+S |
 | ISS-008 | Medium | **Conference "Register interest" goes to membership sign-up.** There is no conference interest capture; the CTA creates an Associate account instead. | `src/app/events/page.tsx:105` | S |
 | ISS-009 | Low | **No email is ever sent**, though `newsletterConsent` is collected and stored, and audit records are shaped for an email template (`DYNAMIC_BULLET_1..3`). | `src/lib/auth.ts`, `src/lib/trackFinder.ts` | A+S |
@@ -112,6 +110,8 @@ Issues found while documenting the codebase (branch `develop` @ `27deb8e`, Dec 2
 | Prospectus PDF not linked from anywhere | Linked from the Track Finder result (`PROSPECTUS_URL`). |
 | Membership tier data duplicated in `AIPEA.tsx` (`priceTiers`) | The homepage pricing section was removed; remaining duplication is ISS-021. |
 | `AIPEA.tsx` is a 1,261-line monolith with 15 sections | Trimmed to 604 lines / 6 sections (still ISS-029). |
+| ISS-005: Stale dashboard copy ("Two questions…", "save to your profile and email") | Copy now describes the five-question audit that saves to the profile (questions-first Track Finder, 2026-12-04). |
+| ISS-006: Resumed audits lose their scores after the sign-in redirect | `PendingScopeAudit` now carries `scores`; the resume effect passes them to `resolveTrack` and `saveScopeAudit`. |
 
 ## Documentation inaccuracies in the root `ARCHITECTURE.md`
 

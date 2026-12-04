@@ -15,11 +15,11 @@ Lower the barrier to starting the Pathfinder Audit. Visitors answer the five sco
 ### Signed-out visitor
 
 1. **Questions.** The page opens on the five `AUDIT_QUESTIONS` (unchanged). The Back button is hidden on question 1 (there is no earlier stage).
-2. **Teaser.** After the last answer, `scoreAudit` + `resolveTrack` run as today. The teaser shows only the designation title and acronym (for example "Senior Certified Executive Assistant · SCEA") and the line "Create a free account to see your full breakdown and save your results." Two actions:
-   - **Sign in**: `savePendingScopeAudit({ horizon, scope, scores })`, then `router.push('/sign-in?next=/certification/track-finder')`. On return, the existing ref-guarded resume effect resolves the track with the stored scores, shows the full result and saves it once.
-   - **Create a free account**: go to the `bio` stage.
+2. **Teaser.** After the last answer, `scoreAudit` + `resolveTrack` run as today. The teaser fires the result confetti and shows a "Congratulations! Your recommended track" card with the designation title, acronym, strand and duration, plus the three "Why this fits you" bullets. The primary focus and capstone stay locked behind "Do you want to know more about the training focus and capstone you need to unlock your next level?" Two actions:
+   - **Sign in to unlock** (primary): `savePendingScopeAudit({ horizon, scope, scores })`, then `router.push('/sign-in?next=/certification/track-finder')`. On return, the existing ref-guarded resume effect resolves the track with the stored scores, shows the full result and saves it once.
+   - **New here? Create a free account**: go to the `bio` stage.
    - A "Retake" link returns to question 1.
-3. **Step 1 of 2 · Bio & Contact.** Existing fields plus **password** (≥ 6 characters, using `PasswordField` from `AuthKit`) and **newsletter consent** (`ConsentCheckbox`). Existing validation, plus a password-length check.
+3. **Step 1 of 2 · Bio & Contact.** Existing fields plus **password** (≥ 6 characters, using the page's own `TextField` with `type="password"` so its label style matches the other fields) and **newsletter consent** (`ConsentCheckbox`). Existing validation, plus a password-length check.
 4. **Step 2 of 2 · Organisation.** Existing fields and validation. The submit button reads "Create account & see my result". On submit:
    1. `signUpAssociate({ name, email, password, country, organisation: employer, newsletterConsent })`
    2. `saveScopeAudit(horizon, scope, values, scores)`

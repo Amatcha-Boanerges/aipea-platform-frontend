@@ -309,6 +309,13 @@ export type PendingScopeAudit = {
   horizon: HorizonId
   scope: ScopeLevel
   profile?: AuditProfile
+  scores?: AuditScores
+}
+
+function isAuditScores(v: unknown): v is AuditScores {
+  if (!v || typeof v !== 'object') return false
+  const s = v as Record<string, unknown>
+  return (['pa', 'ea', 'cos', 'base', 'senior'] as const).every((k) => typeof s[k] === 'number')
 }
 
 const PENDING_KEY = 'aipea_pending_scope_audit'
@@ -326,6 +333,7 @@ export function getPendingScopeAudit(): PendingScopeAudit | null {
     const parsed = JSON.parse(raw) as PendingScopeAudit
     if (parsed.horizon !== 1 && parsed.horizon !== 2 && parsed.horizon !== 3) return null
     if (parsed.scope !== 'A' && parsed.scope !== 'B') return null
+    if (parsed.scores !== undefined && !isAuditScores(parsed.scores)) delete parsed.scores
     return parsed
   } catch {
     return null

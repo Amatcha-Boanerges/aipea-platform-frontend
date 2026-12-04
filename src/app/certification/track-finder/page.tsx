@@ -11,7 +11,8 @@ import {
 import { Reveal } from '@/components/site/Reveal'
 import { C, dis, bod, INNER, SECTION, EASE } from '@/components/site/tokens'
 import { useAuth } from '@/hooks/useAuth'
-import { saveScopeAudit, getAuthErrorMessage } from '@/lib/auth'
+import { ConsentCheckbox } from '@/components/auth/AuthKit'
+import { saveScopeAudit, signUpAssociate, getAuthErrorMessage } from '@/lib/auth'
 import { CONTACT, ORG } from '@/lib/facts'
 import {
   AUDIT_QUESTIONS, resolveTrack, scoreAudit,
@@ -30,9 +31,13 @@ export default function TrackFinderPage() {
   const { user, profile, loading: authLoading } = useAuth()
   const [answers, setAnswers] = useState<number[]>([])
   const [index, setIndex] = useState(0)
-  const [stage, setStage] = useState<'bio' | 'org' | 'questions'>('bio')
+  const [stage, setStage] = useState<'questions' | 'teaser' | 'bio' | 'org' | 'result'>('questions')
   const [form, setForm] = useState<Partial<AuditProfile>>({})
+  const [password, setPassword] = useState('')
+  const [newsletterConsent, setNewsletterConsent] = useState(false)
   const [formError, setFormError] = useState('')
+  const [emailTaken, setEmailTaken] = useState(false)
+  const [creating, setCreating] = useState(false)
   const [result, setResult] = useState<TrackFinderResult | null>(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -66,12 +71,13 @@ export default function TrackFinderPage() {
 
     // Resuming a saved audit after the sign-in redirect is a one-time sync from sessionStorage.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setResult(resolveTrack(pending.horizon, pending.scope))
+    setResult(resolveTrack(pending.horizon, pending.scope, pending.scores))
+    setStage('result')
     setCelebrateKey((k) => k + 1)
     setSaving(true)
     setError('')
 
-    void saveScopeAudit(pending.horizon, pending.scope, pending.profile ?? null)
+    void saveScopeAudit(pending.horizon, pending.scope, pending.profile ?? null, pending.scores)
       .then(() => {
         clearPendingScopeAudit()
         setSaved(true)
@@ -99,10 +105,32 @@ export default function TrackFinderPage() {
       return
     }
     const { horizon, scope, scores } = scoreAudit(next)
-    setResult(resolveTrack(horizon, scope, scores))
+    const resolved = resolveTrack(horizon, scope, scores)
+    setResult(resolved)
     setSaved(false)
     setError('')
+    if (user) {
+      reveal()
+      void save(resolved)
+    } else {
+      setStage('teaser')
+      setCelebrateKey((k) => k + 1)
+    }
+  }
+
+  function reveal() {
+    setStage('result')
     setCelebrateKey((k) => k + 1)
+  }
+
+  // Signed-out visitors sign in on /sign-in and come back; the resume effect above saves the audit.
+  function goToSignIn(withProfile: boolean) {
+    if (!result) return
+    savePendingScopeAudit({
+      horizon: result.horizon, scope: result.scope, scores: result.scores,
+      ...(withProfile ? { profile: values } : {}),
+    })
+    router.push(`/sign-in?next=${encodeURIComponent('/certification/track-finder')}`)
   }
 
   function submitBio(e: FormEvent) {
@@ -111,12 +139,15 @@ export default function TrackFinderPage() {
     if (!/^\S+@\S+\.\S+$/.test(values.email.trim())) { setFormError('Please enter a valid email address.'); return }
     if (!values.country.trim()) { setFormError('Please select your country of residence.'); return }
     if (!values.city.trim()) { setFormError('Please enter your city or region.'); return }
+    if (password.length < 6) { setFormError('Please choose a password with at least 6 characters.'); return }
     setFormError('')
+    setEmailTaken(false)
     setStage('org')
   }
 
-  function submitOrg(e: FormEvent) {
+  async function submitOrg(e: FormEvent) {
     e.preventDefault()
+    if (!result || creating) return
     const missing: [string, string][] = [
       [values.jobTitle, 'your current job title'], [values.employer, 'your employer'],
       [values.industry, 'your industry'], [values.reportingLevel, 'who you report to'],
@@ -125,7 +156,24 @@ export default function TrackFinderPage() {
     const first = missing.find(([v]) => !v.trim())
     if (first) { setFormError(`Please tell us ${first[1]}.`); return }
     setFormError('')
-    setStage('questions')
+    setEmailTaken(false)
+
+    setCreating(true)
+    try {
+      await signUpAssociate({
+        name: values.name.trim(), email: values.email.trim(), country: values.country.trim(),
+        organisation: values.employer.trim(), password, newsletterConsent,
+      })
+    } catch (err) {
+      setEmailTaken((err as { code?: string } | null)?.code === 'auth/email-already-in-use')
+      setFormError(getAuthErrorMessage(err))
+      setCreating(false)
+      return
+    }
+    setCreating(false)
+    setPassword('')
+    reveal()
+    await save(result)
   }
 
   function retake() {
@@ -137,20 +185,11 @@ export default function TrackFinderPage() {
     setError('')
   }
 
-  async function handleSave() {
-    if (!result) return
-    const { horizon, scope } = result
+  async function save(target: TrackFinderResult) {
     setError('')
-
-    if (!user) {
-      savePendingScopeAudit({ horizon, scope, profile: values })
-      router.push(`/sign-in?next=${encodeURIComponent('/certification/track-finder')}`)
-      return
-    }
-
     setSaving(true)
     try {
-      await saveScopeAudit(horizon, scope, values, result.scores)
+      await saveScopeAudit(target.horizon, target.scope, values, target.scores)
       clearPendingScopeAudit()
       setSaved(true)
     } catch (err) {
@@ -158,6 +197,12 @@ export default function TrackFinderPage() {
     } finally {
       setSaving(false)
     }
+  }
+
+  function handleSave() {
+    if (!result) return
+    if (!user) { goToSignIn(true); return }
+    void save(result)
   }
 
   const question = AUDIT_QUESTIONS[index]
@@ -178,7 +223,7 @@ export default function TrackFinderPage() {
 
       <section id="audit" style={{ ...SECTION, background: C.bg, overflowAnchor: 'none' }}>
         <div ref={auditRef} style={{ ...INNER, minHeight: 'min(70vh, 640px)' }}>
-          {!result && stage === 'questions' && (
+          {stage === 'questions' && (
             <div style={{ maxWidth: 720, margin: '0 auto' }}>
               {/* Progress */}
               <div style={{ display: 'flex', gap: 6 }} role="progressbar" aria-valuemin={1} aria-valuemax={TOTAL} aria-valuenow={index + 1} aria-label="Audit progress">
@@ -224,18 +269,75 @@ export default function TrackFinderPage() {
                 </div>
               </motion.div>
 
-              <button type="button" onClick={() => (index > 0 ? setIndex(index - 1) : setStage('org'))} style={{ marginTop: 24, background: 'none', border: 'none', cursor: 'pointer', fontFamily: bod, fontSize: 13.5, color: C.muted, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <ArrowLeft size={14} /> Back
-              </button>
+              {index > 0 && (
+                <button type="button" onClick={() => setIndex(index - 1)} style={{ marginTop: 24, background: 'none', border: 'none', cursor: 'pointer', fontFamily: bod, fontSize: 13.5, color: C.muted, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <ArrowLeft size={14} /> Back
+                </button>
+              )}
             </div>
           )}
 
-          {!result && stage === 'bio' && (
+          {result && stage === 'teaser' && (
+            <div style={{ position: 'relative', maxWidth: 820, margin: '0 auto' }}>
+              <ResultConfetti burstKey={celebrateKey} />
+              <motion.div
+                key={`teaser-card-${celebrateKey}`}
+                initial={{ opacity: 0, scale: 0.94, y: 18 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={{ duration: 0.55, ease: EASE }}
+                style={{ position: 'relative', zIndex: 1, borderRadius: 24, overflow: 'hidden', border: `1px solid ${C.border}`, background: C.white, boxShadow: '0 22px 60px rgba(17,28,66,0.10)' }}
+              >
+                <div style={{ padding: '36px 40px', background: `linear-gradient(160deg, ${C.navy} 0%, ${C.navyDark} 100%)`, color: C.white }}>
+                  <p style={{ fontFamily: dis, fontSize: 11, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: C.orangeOnDark }}>Congratulations! Your recommended track</p>
+                  <h3 style={{ fontFamily: dis, fontWeight: 800, fontSize: 'clamp(28px,3.4vw,40px)', letterSpacing: '-0.03em', lineHeight: 1.05, marginTop: 12 }}>
+                    {result.track.name}
+                  </h3>
+                  <p style={{ fontFamily: dis, fontWeight: 700, fontSize: 18, color: C.orangeOnDark, marginTop: 10 }}>
+                    {result.track.acronym}
+                    <span style={{ color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}> · {payload?.strand} · {payload?.duration}</span>
+                  </p>
+                  <p style={{ fontFamily: bod, fontSize: 15, lineHeight: 1.65, color: 'rgba(255,255,255,0.78)', marginTop: 16 }}>
+                    The work you do every day already maps to an AIPEA designation. Here’s why it fits you.
+                  </p>
+                </div>
+                <div style={{ padding: '32px 40px' }}>
+                  <p style={{ fontFamily: dis, fontSize: 10, fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: C.faint, marginBottom: 8 }}>Why this fits you</p>
+                  <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6 }}>
+                    {result.bullets.map((b) => (
+                      <li key={b} style={{ fontFamily: bod, fontSize: 14.5, lineHeight: 1.6, color: C.text }}>{b}</li>
+                    ))}
+                  </ul>
+
+                  <div style={{ marginTop: 28, padding: '22px 24px', borderRadius: 16, background: 'rgba(232,80,26,0.05)', border: '1px solid rgba(232,80,26,0.22)' }}>
+                    <p style={{ fontFamily: dis, fontWeight: 800, fontSize: 18, lineHeight: 1.35, color: C.text }}>
+                      Do you want to know more about the training focus and capstone you need to unlock your next level?
+                    </p>
+                    <p style={{ ...stepIntro, fontSize: 14, marginTop: 8 }}>
+                      Sign in, or create a free account in two short steps. Your result is saved to your member profile.
+                    </p>
+                    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 20 }}>
+                      <button type="button" onClick={() => goToSignIn(false)} style={{ ...primaryBtn, border: 'none', cursor: 'pointer' }}>
+                        Sign in to unlock <ArrowRight size={14} />
+                      </button>
+                      <button type="button" onClick={() => { setFormError(''); setStage('bio') }} style={{ ...secondaryBtn, cursor: 'pointer' }}>
+                        New here? Create a free account
+                      </button>
+                    </div>
+                  </div>
+                  <button type="button" onClick={retake} style={{ marginTop: 20, background: 'none', border: 'none', cursor: 'pointer', fontFamily: bod, fontSize: 13, color: C.muted, textDecoration: 'underline' }}>
+                    Retake the audit
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+
+          {stage === 'bio' && (
             <motion.form key="bio" onSubmit={submitBio} noValidate initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }} style={{ maxWidth: 720, margin: '0 auto' }}>
               <StepBar total={2} current={1} />
               <p style={stepEyebrow}>Step 1 of 2 · Bio &amp; Contact Profile</p>
               <h2 style={stepTitle}>Tell us a little about you.</h2>
-              <p style={stepIntro}>Everything except your phone number is required. Then one more short step and five questions.</p>
+              <p style={stepIntro}>This creates your free AIPEA Associate account. Everything except your phone number is required. One more short step and your full result is ready.</p>
 
               <div style={{ display: 'grid', gap: 16, marginTop: 28 }}>
                 <TextField label="Full Name" required value={values.name} onChange={setField('name')} autoComplete="name" />
@@ -243,17 +345,27 @@ export default function TrackFinderPage() {
                 <TextField label="Phone Number / WhatsApp (Optional)" type="tel" value={values.phone} onChange={setField('phone')} autoComplete="tel" />
                 <SelectField label="Country of Residence" required value={values.country} onChange={setField('country')} options={COUNTRIES} placeholder="Select your country…" />
                 <TextField label="City / Region" required value={values.city} onChange={setField('city')} autoComplete="address-level2" />
+                <TextField label="Create a Password (at least 6 characters)" required type="password" value={password} onChange={setPassword} autoComplete="new-password" />
+              </div>
+
+              <div style={{ marginTop: 20 }}>
+                <ConsentCheckbox checked={newsletterConsent} onChange={setNewsletterConsent}>
+                  Send me AIPEA news, event invites, and the occasional newsletter. Unsubscribe anytime.
+                </ConsentCheckbox>
               </div>
 
               {formError && <p role="alert" style={errorBox}>{formError}</p>}
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap', marginTop: 28 }}>
                 <button type="submit" style={{ ...primaryBtn, border: 'none', cursor: 'pointer' }}>Continue <ArrowRight size={14} /></button>
+                <button type="button" onClick={() => { setFormError(''); setStage('teaser') }} style={{ background: 'none', border: 'none', cursor: 'pointer', fontFamily: bod, fontSize: 13.5, color: C.muted, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <ArrowLeft size={14} /> Back
+                </button>
               </div>
             </motion.form>
           )}
 
-          {!result && stage === 'org' && (
+          {stage === 'org' && (
             <motion.form key="org" onSubmit={submitOrg} noValidate initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }} style={{ maxWidth: 720, margin: '0 auto' }}>
               <StepBar total={2} current={2} />
               <p style={stepEyebrow}>Step 2 of 2 · Professional &amp; Organizational Context</p>
@@ -270,18 +382,32 @@ export default function TrackFinderPage() {
               <ChoiceGroup label="Preferred Delivery Format" options={DELIVERY_FORMATS} value={values.deliveryFormat} onChange={setField('deliveryFormat')} />
               <ChoiceGroup label="Sponsorship Pathway" options={SPONSORSHIPS} value={values.sponsorship} onChange={setField('sponsorship')} />
 
-              {formError && <p role="alert" style={errorBox}>{formError}</p>}
+              {formError && (
+                <p role="alert" style={errorBox}>
+                  {formError}
+                  {emailTaken && (
+                    <>
+                      {' '}
+                      <button type="button" onClick={() => goToSignIn(true)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: bod, fontSize: 13, fontWeight: 600, color: C.orange, textDecoration: 'underline' }}>
+                        Sign in instead
+                      </button>
+                    </>
+                  )}
+                </p>
+              )}
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap', marginTop: 28 }}>
-                <button type="submit" style={{ ...primaryBtn, border: 'none', cursor: 'pointer' }}>Start the audit <ArrowRight size={14} /></button>
-                <button type="button" onClick={() => setStage('bio')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontFamily: bod, fontSize: 13.5, color: C.muted, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <button type="submit" disabled={creating} style={{ ...primaryBtn, border: 'none', cursor: creating ? 'default' : 'pointer', opacity: creating ? 0.7 : 1 }}>
+                  {creating ? 'Creating your account…' : <>Create account &amp; see my result <ArrowRight size={14} /></>}
+                </button>
+                <button type="button" onClick={() => { setFormError(''); setStage('bio') }} style={{ background: 'none', border: 'none', cursor: 'pointer', fontFamily: bod, fontSize: 13.5, color: C.muted, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <ArrowLeft size={14} /> Back
                 </button>
               </div>
             </motion.form>
           )}
 
-          {result && (
+          {result && stage === 'result' && (
             <Reveal>
               <div style={{ position: 'relative', maxWidth: 820, margin: '0 auto' }}>
                 <ResultConfetti burstKey={celebrateKey} />
@@ -341,18 +467,10 @@ export default function TrackFinderPage() {
                     </div>
                   ) : (
                     <div style={{ display: 'grid', gap: 14 }}>
-                      <button type="button" onClick={() => void handleSave()} disabled={saving} style={{ ...primaryBtn, opacity: saving ? 0.7 : 1, border: 'none', cursor: saving ? 'default' : 'pointer', width: '100%', justifyContent: 'center' }}>
+                      <button type="button" onClick={handleSave} disabled={saving} style={{ ...primaryBtn, opacity: saving ? 0.7 : 1, border: 'none', cursor: saving ? 'default' : 'pointer', width: '100%', justifyContent: 'center' }}>
                         {saving ? 'Saving your audit…' : user ? 'Save my results' : 'Sign in to save my results'}
                         {!saving && <ArrowRight size={14} />}
                       </button>
-                      {!user && (
-                        <p style={{ fontFamily: bod, fontSize: 13, color: C.muted, textAlign: 'center', lineHeight: 1.6 }}>
-                          Anyone can run the audit. Saving it to your profile needs an AIPEA account.{' '}
-                          <Link href={`/sign-up?next=${encodeURIComponent('/certification/track-finder')}`} style={{ color: C.orange, fontWeight: 600 }} onClick={() => savePendingScopeAudit({ horizon: result.horizon, scope: result.scope, profile: values })}>
-                            Create a free Associate account →
-                          </Link>
-                        </p>
-                      )}
                       <div style={{ display: 'flex', justifyContent: 'center' }}>
                         <a href={payload?.downloadable_prospectus} download style={secondaryBtn}><Download size={14} /> Download prospectus</a>
                       </div>

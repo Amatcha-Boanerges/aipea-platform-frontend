@@ -407,7 +407,7 @@ export default function Dashboard() {
               <p style={{ fontFamily: bod, fontSize: 14, color: MUTED, marginTop: 8, lineHeight: 1.65, maxWidth: 520 }}>
                 {user.recommendedTrack
                   ? `${user.recommendedTrack.name} · ${user.recommendedTrack.strandName}. Retake the audit anytime if your accountability has changed.`
-                  : 'Two questions map the problems you solve daily to one of six AIPEA designations. Results save to your profile and email.'}
+                  : 'Five short questions map the problems you solve daily to one of six AIPEA designations. Your result saves to your profile automatically.'}
               </p>
             </div>
             <Link href="/certification/track-finder"
