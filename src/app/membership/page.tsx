@@ -28,9 +28,9 @@ const why = [
     icon: Users,
     label: 'Community',
     title: 'Your continental network of peers',
-    desc: 'A trusted community across Africa and the diaspora — built for people who do this work every day, not for corporate fluff.',
+    desc: 'A trusted community across Africa and the diaspora, built for people who do this work every day, not for corporate fluff.',
     points: [
-      'The Pan-African Bridge across West, East, Central, South and North Africa — Anglophone and Francophone',
+      'The Pan-African Bridge across West, East, Central, South and North Africa, Anglophone and Francophone',
       'Physical and virtual meetups grounded in authenticity and peer exchange',
       'Priority and access rates for AIPEA Conferences',
     ],
@@ -39,7 +39,7 @@ const why = [
     icon: TrendingUp,
     label: 'Development',
     title: 'Continuous growth for the modern economy',
-    desc: 'AIPEA is a growth engine of workplace-ready skills you can use the next morning — not passive listening.',
+    desc: 'AIPEA is a growth engine of workplace-ready skills you can use the next morning, not passive listening.',
     points: [
       'Structured 6, 9 and 12-month tracks for Personal Assistants, Executive Assistants and Chiefs of Staff',
       'AI and tech skills for the modern executive office',

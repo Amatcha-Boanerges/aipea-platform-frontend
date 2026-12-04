@@ -88,9 +88,9 @@ export const AUDIT_QUESTIONS: AuditQuestion[] = [
     topic: 'Primary Horizon & Focus',
     headline: 'What best describes the primary problem domain you are hired to solve every day?',
     options: [
-      { text: 'I eliminate friction in an executive’s daily execution—managing schedules, travel, inboxes, administrative workflows, and immediate task lists.', score: { pa: 3, base: 1 } },
-      { text: 'I bridge C-Suite vision and operational diplomacy—managing board/VIP communications, synthesizing executive briefs, and driving cross-functional alignment.', score: { ea: 3, senior: 1 } },
-      { text: 'I act as an enterprise integrator—architecting automated software pipelines, managing project portfolios, directing post-merger integrations, or driving institutional growth.', score: { cos: 3, senior: 2 } },
+      { text: 'I eliminate friction in an executive’s daily execution: managing schedules, travel, inboxes, administrative workflows, and immediate task lists.', score: { pa: 3, base: 1 } },
+      { text: 'I bridge C-Suite vision and operational diplomacy: managing board/VIP communications, synthesizing executive briefs, and driving cross-functional alignment.', score: { ea: 3, senior: 1 } },
+      { text: 'I act as an enterprise integrator, architecting automated software pipelines, managing project portfolios, directing post-merger integrations, or driving institutional growth.', score: { cos: 3, senior: 2 } },
     ],
   },
   {
@@ -237,7 +237,7 @@ const RESULT_COPY: Record<
   3: {
     coreFocus: 'Enterprise Integration & Institutional Growth',
     problemSolved:
-      'Serving as a strategic proxy and system architect—building automated tech pipelines, directing post-merger integrations and securing capital/grant resources.',
+      'Serving as a strategic proxy and system architect, building automated tech pipelines, directing post-merger integrations and securing capital/grant resources.',
     coreValueDriver: 'enterprise integration and institutional growth',
     bullets: {
       A: [

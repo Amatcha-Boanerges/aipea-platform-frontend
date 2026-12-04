@@ -279,7 +279,7 @@ const pillars = [
   { icon: Users,         label: 'Membership',    title: 'Connect, learn and grow.',      desc: 'Join a Pan-African community of executive professionals.', href: '/membership' },
   { icon: GraduationCap, label: 'Certification', title: 'Certified on scope, not only years.', desc: 'Six designations across three professional strands.', href: '/certification' },
   { icon: BookOpen,      label: 'Resources',     title: 'Built for the workplace.',        desc: 'Every module ends in something your employer can use.', href: '/resources' },
-  { icon: Calendar,      label: 'Events',        title: 'Peer-to-peer, face-to-face.',    desc: `${CONFERENCE.name} — ${CONFERENCE.dateLabel}, Accra.`, href: '#events' },
+  { icon: Calendar,      label: 'Events',        title: 'Peer-to-peer, face-to-face.',    desc: `${CONFERENCE.name}, ${CONFERENCE.dateLabel}, Accra.`, href: '#events' },
 ]
 
 function PillarStrip() {
@@ -544,7 +544,7 @@ function Contact() {
                   })}
                 </div>
               </div>
-              <p style={{ position: 'relative', zIndex: 1, fontFamily: bod, fontSize: 13, color: 'rgba(255,255,255,0.62)', lineHeight: 1.7, marginTop: 28 }}>Prefer to join straight away? Associate membership is free — you can <Link href="/sign-up" style={{ color: C.orangeOnDark, fontWeight: 600 }}>sign up here</Link>.</p>
+              <p style={{ position: 'relative', zIndex: 1, fontFamily: bod, fontSize: 13, color: 'rgba(255,255,255,0.62)', lineHeight: 1.7, marginTop: 28 }}>Prefer to join straight away? Associate membership is free, so you can <Link href="/sign-up" style={{ color: C.orangeOnDark, fontWeight: 600 }}>sign up here</Link>.</p>
             </div>
 
             <div style={{ background: C.bg, padding: 28 }}>

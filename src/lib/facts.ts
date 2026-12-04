@@ -72,7 +72,7 @@ export const DNA = [
   },
   {
     title: 'Value',
-    body: 'We shift executive support from a cost centre to an indispensable business asset — members trained to generate tangible ROI for their executives and HR heads.',
+    body: 'We shift executive support from a cost centre to an indispensable business asset, with members trained to generate tangible ROI for their executives and HR heads.',
   },
   {
     title: 'Impact',
@@ -102,7 +102,7 @@ export const STAKEHOLDER_STATEMENTS = [
     label: 'HR leaders',
     title: 'For the HR Director',
     quote:
-      'Stop guessing the value of your support staff. AIPEA provides a benchmarked, accountability-focused certification framework that turns vague job titles into clear career ladders—helping you retain top administrative talent and measure real organizational ROI.',
+      'Stop guessing the value of your support staff. AIPEA provides a benchmarked, accountability-focused certification framework that turns vague job titles into clear career ladders, helping you retain top administrative talent and measure real organizational ROI.',
   },
   {
     label: 'Executives',
@@ -391,13 +391,13 @@ export const SECRETARIAT = {
  */
 export const PENDING = {
   /** [CI §2] "Let me share 1 when I get into the office." */
-  phoneAndWhatsApp: 'No number supplied — nothing published.',
+  phoneAndWhatsApp: 'No number supplied, so nothing is published.',
   /** [CI §4] "CPD will be defined. Document will be loaded in the folder." */
   cpdFramework: 'Hours, renewal period and categories all undefined.',
   /** [CI §4] "We should build that in." / "Yes. Let's do that." — intent, not a live system. */
   credentialVerification: 'Digital verification and the employer registry are planned, not live.',
   /** [CI §4] "I am lost on this." */
-  fellowPostNominals: 'Post-nominals for Fellows not approved — not published.',
+  fellowPostNominals: 'Post-nominals for Fellows not approved, so not published.',
   /** [CI §5] "web link" — no ticket prices or registration URL supplied. */
   conferenceTickets: 'No ticket prices or registration link.',
   /** [CI §5] "All done with Yannick" — not yet supplied to us. */
@@ -409,7 +409,7 @@ export const PENDING = {
   /** [CI §6] "tools to be loaded" */
   templatesAndTools: 'No templates supplied.',
   /** [CI §6] "not sure I get this" */
-  careerGuides: 'Client did not recognise the category — nothing published.',
+  careerGuides: 'Client did not recognise the category, so nothing is published.',
   /** [CI §7] "glean from LI" — not yet written or approved. */
   leadershipBios: 'No approved bios for either consultant.',
   /** [CI §7] Both headshots now supplied. Bios still outstanding. */
@@ -422,5 +422,5 @@ export const PENDING = {
   /** [CI §10] "reach Yannick on same." */
   legalPolicies: 'Privacy policy, terms, refund policy and cookie notice all outstanding.',
   /** [CI §11] "Yannick, Percy, Nasim, Daniel should help with these." */
-  testimonials: 'No real testimonials supplied — all placeholders removed.',
+  testimonials: 'No real testimonials supplied. All placeholders removed.',
 } as const

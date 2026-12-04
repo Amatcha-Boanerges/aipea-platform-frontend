@@ -16,7 +16,7 @@ export function Logo({
   return (
     <Image
       src="/logo/icon.png"
-      alt="AIPEA — Africa Institute of Personal & Executive Assistants"
+      alt="AIPEA: Africa Institute of Personal & Executive Assistants"
       width={width}
       height={height}
       priority={priority}
